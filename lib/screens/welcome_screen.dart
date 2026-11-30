@@ -18,20 +18,27 @@ class WelcomeScreen extends StatelessWidget {
             children: [
               const Spacer(flex: 3),
               Container(
-                width: 72,
-                height: 72,
+                width: 110,
+                height: 110,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.fromBorderSide(BorderSide(color: AppColors.gold, width: 5)),
+                  border: Border.fromBorderSide(BorderSide(color: AppColors.gold, width: 6)),
                 ),
                 child: const Center(
-                  child: Text('C',
-                      style: TextStyle(color: AppColors.gold, fontSize: 30, fontWeight: FontWeight.w800)),
+                  child: Text(
+                    'C',
+                    style: TextStyle(
+                      color: AppColors.gold,
+                      fontSize: 66,
+                      fontWeight: FontWeight.w900,
+                      height: 1.0,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 18),
               const Text('ComeWork',
-                  style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700)),
+                  style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               const Text('Where Skills\nMeet Opportunity.',
                   textAlign: TextAlign.center,
