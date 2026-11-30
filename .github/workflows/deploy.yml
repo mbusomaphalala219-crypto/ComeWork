@@ -19,8 +19,21 @@ jobs:
         with:
           channel: stable
       - run: flutter create . --platforms=web --project-name app
-      - run: sed -i 's#<title>app</title>#<title>ComeWork</title>#; s#content="app"#content="ComeWork"#' web/index.html
-      - run: sed -i 's#"name": "app"#"name": "ComeWork"#; s#"short_name": "app"#"short_name": "ComeWork"#' web/manifest.json
+      - name: Set app name
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'web/index.html'
+          s = open(p).read()
+          s = s.replace('<title>app</title>', '<title>ComeWork</title>')
+          s = s.replace('content="app"', 'content="ComeWork"')
+          open(p, 'w').write(s)
+          p = 'web/manifest.json'
+          s = open(p).read()
+          s = s.replace('"name": "app"', '"name": "ComeWork"')
+          s = s.replace('"short_name": "app"', '"short_name": "ComeWork"')
+          open(p, 'w').write(s)
+          PY
       - run: flutter pub get
       - run: flutter build web --release --base-href "/ComeWork/"
       - uses: actions/upload-pages-artifact@v3
