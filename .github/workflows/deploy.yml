@@ -19,6 +19,8 @@ jobs:
         with:
           channel: stable
       - run: flutter create . --platforms=web --project-name app
+      - run: sed -i 's#<title>app</title>#<title>ComeWork</title>#; s#content="app"#content="ComeWork"#' web/index.html
+      - run: sed -i 's#"name": "app"#"name": "ComeWork"#; s#"short_name": "app"#"short_name": "ComeWork"#' web/manifest.json
       - run: flutter pub get
       - run: flutter build web --release --base-href "/ComeWork/"
       - uses: actions/upload-pages-artifact@v3
