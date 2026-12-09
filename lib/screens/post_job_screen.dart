@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
 import '../main.dart';
 import 'offers_screen.dart';
@@ -14,12 +18,26 @@ const _categoryIcons = {
   'camera_alt': Icons.camera_alt,
 };
 
+const _maxPhotos = 3;
+
 String formatWhen(DateTime d) {
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   final hh = d.hour.toString().padLeft(2, '0');
   final mm = d.minute.toString().padLeft(2, '0');
   return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}, $hh:$mm';
+}
+
+class _Photo {
+  final Uint8List bytes;
+  final String ext;
+  const _Photo(this.bytes, this.ext);
+
+  String get contentType {
+    if (ext == 'png') return 'image/png';
+    if (ext == 'webp') return 'image/webp';
+    return 'image/jpeg';
+  }
 }
 
 class PostJobScreen extends StatefulWidget {
@@ -36,6 +54,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
   bool _posting = false;
   bool _titleEdited = false;
   String? _error;
+
+  final List<_Photo> _photos = [];
 
   List<Map<String, dynamic>> _categories = [];
   bool _loadingCategories = true;
@@ -86,6 +106,42 @@ class _PostJobScreenState extends State<PostJobScreen> {
         _titleController.text = '$_categoryName job';
       }
     });
+  }
+
+  String _extOf(XFile f) {
+    final n = f.name.toLowerCase();
+    if (n.endsWith('.png')) return 'png';
+    if (n.endsWith('.webp')) return 'webp';
+    return 'jpg';
+  }
+
+  Future<void> _addPhotos(ImageSource source) async {
+    final room = _maxPhotos - _photos.length;
+    if (room <= 0) {
+      setState(() => _error = 'You can add up to $_maxPhotos photos');
+      return;
+    }
+    try {
+      final picker = ImagePicker();
+      final List<XFile> picked;
+      if (source == ImageSource.camera) {
+        final one = await picker.pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 80);
+        picked = one == null ? <XFile>[] : <XFile>[one];
+      } else {
+        picked = await picker.pickMultiImage(maxWidth: 1600, imageQuality: 80);
+      }
+      final added = <_Photo>[];
+      for (final f in picked.take(room)) {
+        added.add(_Photo(await f.readAsBytes(), _extOf(f)));
+      }
+      if (!mounted) return;
+      setState(() {
+        _photos.addAll(added);
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not add the photo. Please try again.');
+    }
   }
 
   Future<void> _pickSchedule() async {
@@ -141,6 +197,21 @@ class _PostJobScreenState extends State<PostJobScreen> {
     await _post();
   }
 
+  Future<List<String>> _uploadPhotos(String userId, String jobId) async {
+    final paths = <String>[];
+    for (var i = 0; i < _photos.length; i++) {
+      final p = _photos[i];
+      final path = '$userId/$jobId/${DateTime.now().millisecondsSinceEpoch}_$i.${p.ext}';
+      await supabase.storage.from('job-photos').uploadBinary(
+            path,
+            p.bytes,
+            fileOptions: FileOptions(contentType: p.contentType),
+          );
+      paths.add(path);
+    }
+    return paths;
+  }
+
   Future<void> _post() async {
     setState(() {
       _posting = true;
@@ -166,6 +237,20 @@ class _PostJobScreenState extends State<PostJobScreen> {
       }).select().single();
 
       final jobId = inserted['id'] as String;
+
+      if (_photos.isNotEmpty) {
+        try {
+          final paths = await _uploadPhotos(userId, jobId);
+          await supabase.from('jobs').update({'photo_urls': paths}).eq('id', jobId);
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Your job was posted, but the photos could not be uploaded.')),
+            );
+          }
+        }
+      }
+
       if (!mounted) return;
       Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => OffersScreen(jobId: jobId, categoryId: _categoryId!)),
@@ -306,6 +391,69 @@ class _PostJobScreenState extends State<PostJobScreen> {
     );
   }
 
+  Widget _photoThumb(int index) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.memory(_photos[index].bytes, width: 76, height: 76, fit: BoxFit.cover),
+        ),
+        Positioned(
+          top: -6,
+          right: -6,
+          child: GestureDetector(
+            onTap: () => setState(() => _photos.removeAt(index)),
+            child: const CircleAvatar(
+              radius: 11,
+              backgroundColor: Colors.red,
+              child: Icon(Icons.close, size: 14, color: Colors.white),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _photoButton(String label, IconData icon, ImageSource source) {
+    return OutlinedButton.icon(
+      onPressed: () => _addPhotos(source),
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(foregroundColor: AppColors.navy),
+    );
+  }
+
+  Widget _photoSection() {
+    final canAdd = _photos.length < _maxPhotos;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label('Photos (optional, up to $_maxPhotos)'),
+        const SizedBox(height: 8),
+        if (_photos.isNotEmpty) ...[
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: List.generate(_photos.length, _photoThumb),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (canAdd)
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: kIsWeb
+                ? [_photoButton('Add photos', Icons.add_photo_alternate, ImageSource.gallery)]
+                : [
+                    _photoButton('Camera', Icons.photo_camera, ImageSource.camera),
+                    _photoButton('Gallery', Icons.photo_library, ImageSource.gallery),
+                  ],
+          ),
+      ],
+    );
+  }
+
   Widget _detailsStep() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,6 +485,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
             hintText: 'Describe what you need done, so the professional knows what to expect...',
           ),
         ),
+        const SizedBox(height: 16),
+        _photoSection(),
       ],
     );
   }
@@ -450,6 +600,19 @@ class _PostJobScreenState extends State<PostJobScreen> {
             _asap ? Icons.bolt : Icons.event,
             _asap ? 'As soon as possible' : formatWhen(_scheduledAt!),
           ),
+          if (_photos.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _photos
+                  .map((p) => ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(p.bytes, width: 56, height: 56, fit: BoxFit.cover),
+                      ))
+                  .toList(),
+            ),
+          ],
         ],
       ),
     );
