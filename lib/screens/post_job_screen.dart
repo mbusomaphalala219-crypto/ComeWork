@@ -14,6 +14,14 @@ const _categoryIcons = {
   'camera_alt': Icons.camera_alt,
 };
 
+String formatWhen(DateTime d) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final hh = d.hour.toString().padLeft(2, '0');
+  final mm = d.minute.toString().padLeft(2, '0');
+  return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}, $hh:$mm';
+}
+
 class PostJobScreen extends StatefulWidget {
   const PostJobScreen({super.key});
 
@@ -24,6 +32,7 @@ class PostJobScreen extends StatefulWidget {
 class _PostJobScreenState extends State<PostJobScreen> {
   int _step = 0;
   bool _asap = true;
+  DateTime? _scheduledAt;
   bool _posting = false;
   bool _titleEdited = false;
   String? _error;
@@ -79,6 +88,28 @@ class _PostJobScreenState extends State<PostJobScreen> {
     });
   }
 
+  Future<void> _pickSchedule() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _scheduledAt ?? now.add(const Duration(days: 1)),
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 90)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: _scheduledAt != null
+          ? TimeOfDay(hour: _scheduledAt!.hour, minute: _scheduledAt!.minute)
+          : const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _scheduledAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _error = null;
+    });
+  }
+
   Future<void> _next() async {
     if (_step == 0) {
       if (_categoryId == null) {
@@ -87,6 +118,16 @@ class _PostJobScreenState extends State<PostJobScreen> {
       }
       if (_titleController.text.trim().isEmpty) {
         setState(() => _error = 'Please enter a job title');
+        return;
+      }
+    }
+    if (_step == 1 && !_asap) {
+      if (_scheduledAt == null) {
+        setState(() => _error = 'Please choose a date and time');
+        return;
+      }
+      if (_scheduledAt!.isBefore(DateTime.now())) {
+        setState(() => _error = 'Please choose a time in the future');
         return;
       }
     }
@@ -121,6 +162,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         'status': 'requested',
         'location_lat': -26.1076,
         'location_lng': 28.0567,
+        'scheduled_at': _asap ? null : _scheduledAt!.toUtc().toIso8601String(),
       }).select().single();
 
       final jobId = inserted['id'] as String;
@@ -299,6 +341,36 @@ class _PostJobScreenState extends State<PostJobScreen> {
     );
   }
 
+  Widget _whenTile(String label, IconData icon, bool selected, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.navy : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected ? AppColors.navy : AppColors.border),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: selected ? Colors.white : AppColors.navy, size: 22),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppColors.charcoal,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _locationStep() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,14 +378,37 @@ class _PostJobScreenState extends State<PostJobScreen> {
         _label('Address'),
         const SizedBox(height: 6),
         TextField(controller: _addressController, decoration: const InputDecoration(border: OutlineInputBorder())),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
+        _label('When do you need it?'),
+        const SizedBox(height: 10),
         Row(
           children: [
-            _label('ASAP'),
-            const Spacer(),
-            Switch(value: _asap, onChanged: (v) => setState(() => _asap = v), activeColor: AppColors.gold),
+            _whenTile('Now (ASAP)', Icons.bolt, _asap, () => setState(() {
+                  _asap = true;
+                  _error = null;
+                })),
+            const SizedBox(width: 12),
+            _whenTile('Schedule', Icons.event, !_asap, () => setState(() {
+                  _asap = false;
+                  _error = null;
+                })),
           ],
         ),
+        if (!_asap) ...[
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _pickSchedule,
+              icon: const Icon(Icons.calendar_month, size: 18),
+              label: Text(_scheduledAt == null ? 'Choose date and time' : formatWhen(_scheduledAt!)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.navy,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -351,7 +446,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
           const SizedBox(height: 6),
           _infoRow(Icons.category, _categoryName),
           _infoRow(Icons.location_on, _addressController.text.trim()),
-          _infoRow(Icons.bolt, _asap ? 'ASAP' : 'Scheduled'),
+          _infoRow(
+            _asap ? Icons.bolt : Icons.event,
+            _asap ? 'As soon as possible' : formatWhen(_scheduledAt!),
+          ),
         ],
       ),
     );
