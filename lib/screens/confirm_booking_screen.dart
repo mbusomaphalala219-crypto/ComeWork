@@ -3,6 +3,7 @@ import '../theme/app_theme.dart';
 import '../main.dart';
 import 'offers_screen.dart';
 import 'tracking_screen.dart';
+import 'post_job_screen.dart' show formatWhen;
 
 class ConfirmBookingScreen extends StatefulWidget {
   final Offer offer;
@@ -61,6 +62,16 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
     if (mounted) setState(() => _confirming = false);
   }
 
+  String _whenText() {
+    final raw = _job?['scheduled_at'];
+    if (raw == null) return 'As soon as possible';
+    try {
+      return formatWhen(DateTime.parse(raw.toString()).toLocal());
+    } catch (_) {
+      return 'As soon as possible';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -96,6 +107,14 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
           Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.charcoal)),
           const SizedBox(height: 4),
           Text('${_job?['address_text'] ?? ''}', style: const TextStyle(fontSize: 11.5, color: AppColors.grey)),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Icon(Icons.event, size: 13, color: AppColors.gold),
+              const SizedBox(width: 4),
+              Text(_whenText(), style: const TextStyle(fontSize: 11.5, color: AppColors.grey)),
+            ],
+          ),
           const SizedBox(height: 20),
           const Text('PROFESSIONAL', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppColors.grey)),
           const SizedBox(height: 8),
