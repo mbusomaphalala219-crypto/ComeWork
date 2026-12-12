@@ -3,6 +3,7 @@ import '../theme/app_theme.dart';
 import '../main.dart';
 import 'welcome_screen.dart';
 import 'info_screen.dart';
+import 'worker_apply_screen.dart';
 
 const _helpSections = [
   [
@@ -21,6 +22,10 @@ const _helpSections = [
     'My professional did not show up',
     'Message them in Chat first. If you cannot reach them, contact us using the buttons above and we will help.'
   ],
+  [
+    'How do I offer my services?',
+    'Open Profile and tap Become a worker. Fill in the form and we will review your application before it goes live.'
+  ],
 ];
 
 const _privacySections = [
@@ -30,7 +35,7 @@ const _privacySections = [
   ],
   [
     'What we collect',
-    'Your email address and password (stored securely), the jobs you post (title, description, address), your bookings, and the chat messages you send inside the app.'
+    'Your email address and password (stored securely), the jobs you post (title, description, address, photos), your bookings, and the chat messages you send inside the app. If you apply as a worker, we also collect your name, phone number, price and experience.'
   ],
   [
     'Why we collect it',
@@ -38,7 +43,7 @@ const _privacySections = [
   ],
   [
     'Who can see it',
-    'Your job details and chat messages are visible to you and to the professional assigned to that job. We do not sell your personal information.'
+    'Your job details and chat messages are visible to you and to the professional assigned to that job. A worker profile, including the phone number, is visible to customers once approved. We do not sell your personal information.'
   ],
   [
     'Your rights',
@@ -59,6 +64,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   int _jobCount = 0;
+  String? _workerStatus;
   bool _loading = true;
   String? _error;
 
@@ -73,10 +79,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final userId = supabase.auth.currentUser?.id;
       if (userId == null) throw Exception('Not logged in');
       final jobs = await supabase.from('jobs').select('id').eq('customer_id', userId);
+      final worker = await supabase
+          .from('workers')
+          .select('approval_status')
+          .eq('user_id', userId)
+          .maybeSingle();
       if (!mounted) return;
       setState(() {
         _jobCount = (jobs as List).length;
+        _workerStatus = worker?['approval_status']?.toString();
         _loading = false;
+        _error = null;
       });
     } catch (e) {
       if (!mounted) return;
@@ -102,6 +115,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (_) => InfoScreen(title: title, sections: sections, showContact: contact),
       ),
     );
+  }
+
+  Future<void> _openWorker() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const WorkerApplyScreen()),
+    );
+    _loadStats();
+  }
+
+  String _workerLabel() {
+    if (_workerStatus == 'approved') return 'Worker profile: listed';
+    if (_workerStatus == 'pending') return 'Worker application: pending';
+    if (_workerStatus == 'rejected') return 'Worker application: not approved';
+    return 'Become a worker';
   }
 
   @override
@@ -130,6 +157,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Text('Error: $_error', style: const TextStyle(color: Colors.red, fontSize: 12)),
                   ],
                   const SizedBox(height: 24),
+                  _menuItem(Icons.handyman_outlined, _workerLabel(), _openWorker),
                   _menuItem(Icons.help_outline, 'Help & Support', () => _openInfo('Help & Support', _helpSections, true)),
                   _menuItem(Icons.privacy_tip_outlined, 'Privacy Policy', () => _openInfo('Privacy Policy', _privacySections, false)),
                   const SizedBox(height: 16),
