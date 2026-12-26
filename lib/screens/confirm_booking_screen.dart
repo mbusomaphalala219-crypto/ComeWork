@@ -50,7 +50,7 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
     try {
       await supabase.from('jobs').update({
         'price_zar': widget.offer.price,
-        'status': 'confirmed',
+        'status': 'requested',
       }).eq('id', widget.offer.jobId);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
@@ -80,7 +80,7 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
         backgroundColor: AppColors.canvas,
         elevation: 0,
         leading: const BackButton(color: AppColors.charcoal),
-        title: const Text('Confirm Booking', style: TextStyle(color: AppColors.charcoal, fontWeight: FontWeight.w700, fontSize: 17)),
+        title: const Text('Confirm Request', style: TextStyle(color: AppColors.charcoal, fontWeight: FontWeight.w700, fontSize: 17)),
         centerTitle: true,
       ),
       body: _loading
@@ -120,11 +120,23 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
           const SizedBox(height: 8),
           _workerCard(o),
           const SizedBox(height: 20),
-          _priceRow("Worker's offer", 'R${o.price}', false),
+          _priceRow("Worker's price", 'R${o.price}', false),
           const SizedBox(height: 6),
           _priceRow('ComeWork service fee', 'R0', false),
           const Divider(height: 24),
           _priceRow('Total', 'R${o.price}', true),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.gold.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Text(
+              'This sends a request to the professional. They will confirm with you before the job is booked. Payment is arranged directly with them.',
+              style: TextStyle(fontSize: 11.5, color: AppColors.charcoal, height: 1.4),
+            ),
+          ),
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text('Error: $_error', style: const TextStyle(color: Colors.red, fontSize: 12)),
@@ -155,7 +167,7 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
               ],
             ),
           ),
-          Text('★ ${o.rating}', style: const TextStyle(fontSize: 12.5, color: AppColors.charcoal)),
+          Text(o.rating > 0 ? '★ ${o.rating}' : 'New', style: const TextStyle(fontSize: 12.5, color: AppColors.charcoal)),
         ],
       ),
     );
@@ -187,7 +199,7 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
         ),
         child: _confirming
             ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-            : const Text('Confirm & Book', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+            : const Text('Send request', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
       ),
     );
   }
