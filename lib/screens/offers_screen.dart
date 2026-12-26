@@ -10,7 +10,7 @@ class Offer {
   final String seed;
   final double rating;
   final int reviews;
-  final String eta;
+  final int? responseMin;
   final int price;
   final bool best;
   final String role;
@@ -24,7 +24,7 @@ class Offer {
     required this.seed,
     required this.rating,
     required this.reviews,
-    required this.eta,
+    required this.responseMin,
     required this.price,
     required this.best,
     required this.role,
@@ -32,6 +32,8 @@ class Offer {
     required this.skills,
     required this.years,
   });
+
+  String get eta => responseMin == null ? 'New' : '$responseMin min away';
 }
 
 class OffersScreen extends StatefulWidget {
@@ -72,21 +74,23 @@ class _OffersScreenState extends State<OffersScreen> {
           .select()
           .eq('category_id', widget.categoryId)
           .eq('available', true)
+          .eq('approval_status', 'approved')
           .order('rating', ascending: false);
 
       final offers = (data as List).asMap().entries.map((entry) {
         final i = entry.key;
         final w = entry.value;
+        final rating = ((w['rating'] as num?) ?? 0).toDouble();
         return Offer(
           workerId: w['id'],
           jobId: widget.jobId,
           name: w['name'],
           seed: w['name'].toString().split(' ').first.toLowerCase(),
-          rating: (w['rating'] as num).toDouble(),
+          rating: rating,
           reviews: w['jobs_done'] ?? 0,
-          eta: '${w['response_time_min'] ?? '—'} min away',
+          responseMin: w['response_time_min'] as int?,
           price: (w['base_price_zar'] as num).toInt(),
-          best: i == 0,
+          best: i == 0 && rating > 0,
           role: role,
           bio: (w['bio'] ?? '').toString(),
           skills: List<String>.from(w['skills'] ?? []),
@@ -104,6 +108,12 @@ class _OffersScreenState extends State<OffersScreen> {
         _loading = false;
       });
     }
+  }
+
+  String _subline(Offer o) {
+    final rated = o.reviews > 0 || o.rating > 0;
+    final left = rated ? '★ ${o.rating} (${o.reviews})' : 'New on ComeWork';
+    return o.responseMin == null ? left : '$left  •  ${o.eta}';
   }
 
   @override
@@ -190,7 +200,7 @@ class _OffersScreenState extends State<OffersScreen> {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text('★ ${o.rating} (${o.reviews})  •  ${o.eta}', style: const TextStyle(fontSize: 11.5, color: AppColors.grey)),
+                Text(_subline(o), style: const TextStyle(fontSize: 11.5, color: AppColors.grey)),
                 if (o.best) ...[
                   const SizedBox(height: 4),
                   Container(
