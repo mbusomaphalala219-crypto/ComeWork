@@ -6,7 +6,7 @@ import 'chat_screen.dart';
 
 const _statusSteps = ['requested', 'confirmed', 'on_the_way', 'arrived', 'completed'];
 const _statusLabels = {
-  'requested': 'Request Sent',
+  'requested': 'Request sent',
   'confirmed': 'Accepted',
   'on_the_way': 'On the way',
   'arrived': 'Arrived',
@@ -114,6 +114,19 @@ class _TrackingScreenState extends State<TrackingScreen> {
     await _loadJob();
   }
 
+  String _headline(String status, bool cancelled) {
+    if (cancelled) return 'This request was cancelled.';
+    if (status == 'requested') return 'Waiting for $_workerName to accept';
+    return '$_workerName: ${_statusLabels[status] ?? status}';
+  }
+
+  String _subline(String status) {
+    if (status == 'requested') {
+      return 'We have sent your request. The professional will contact you to confirm. You can also call them.';
+    }
+    return 'Please be ready at the scheduled time.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = _job?['status']?.toString() ?? 'requested';
@@ -127,7 +140,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         backgroundColor: AppColors.canvas,
         elevation: 0,
         leading: const BackButton(color: AppColors.charcoal),
-        title: const Text('Live Tracking', style: TextStyle(color: AppColors.charcoal, fontWeight: FontWeight.w700, fontSize: 17)),
+        title: const Text('Request status', style: TextStyle(color: AppColors.charcoal, fontWeight: FontWeight.w700, fontSize: 17)),
         centerTitle: true,
       ),
       body: _loading
@@ -150,12 +163,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
           if (!cancelled) _progress(idx),
           const SizedBox(height: 24),
           Text(
-            cancelled ? 'This booking was cancelled.' : '$_workerName: ${_statusLabels[status] ?? status}',
+            _headline(status, cancelled),
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.charcoal),
           ),
           const SizedBox(height: 4),
-          if (active)
-            const Text('Please be ready at the scheduled time.', style: TextStyle(fontSize: 12, color: AppColors.grey)),
+          if (active) Text(_subline(status), style: const TextStyle(fontSize: 12, color: AppColors.grey, height: 1.4)),
           const Spacer(),
           if (active) _simulateButton(idx),
           _actions(active),
@@ -251,7 +263,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
             ),
             child: _updating
                 ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text('Simulate: mark as "$next"', style: const TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                : Text('Test only: mark as "$next"', style: const TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700, fontSize: 12.5)),
           ),
         ),
         const SizedBox(height: 4),
@@ -284,7 +296,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         children: [
           CircleAvatar(radius: 22, backgroundColor: color.withOpacity(0.1), child: Icon(icon, color: color, size: 18)),
           const SizedBox(height: 6),
-          Text(label, style: TextStyle(fontSize: 11, color: color)),
+          Text(label, style: TextStyle(color: color, fontSize: 11)),
         ],
       ),
     );
