@@ -81,7 +81,10 @@ class _ChatScreenState extends State<ChatScreen> {
   String _time(dynamic v) {
     if (v == null) return '';
     try {
-      final t = DateTime.parse(v.toString()).toLocal();
+      var s = v.toString();
+      final hasZone = s.endsWith('Z') || s.contains('+');
+      if (!hasZone) s = '${s}Z';
+      final t = DateTime.parse(s).toLocal();
       return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     } catch (_) {
       return '';
