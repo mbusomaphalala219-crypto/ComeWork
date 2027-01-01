@@ -13,6 +13,7 @@ class Offer {
   final int? responseMin;
   final int price;
   final bool best;
+  final bool verified;
   final String role;
   final String bio;
   final List<String> skills;
@@ -27,6 +28,7 @@ class Offer {
     required this.responseMin,
     required this.price,
     required this.best,
+    required this.verified,
     required this.role,
     required this.bio,
     required this.skills,
@@ -75,6 +77,7 @@ class _OffersScreenState extends State<OffersScreen> {
           .eq('category_id', widget.categoryId)
           .eq('available', true)
           .eq('approval_status', 'approved')
+          .order('verified', ascending: false)
           .order('rating', ascending: false);
 
       final offers = (data as List).asMap().entries.map((entry) {
@@ -91,6 +94,7 @@ class _OffersScreenState extends State<OffersScreen> {
           responseMin: w['response_time_min'] as int?,
           price: (w['base_price_zar'] as num).toInt(),
           best: i == 0 && rating > 0,
+          verified: (w['verified'] ?? false) == true,
           role: role,
           bio: (w['bio'] ?? '').toString(),
           skills: List<String>.from(w['skills'] ?? []),
@@ -195,8 +199,10 @@ class _OffersScreenState extends State<OffersScreen> {
                 Row(
                   children: [
                     Flexible(child: Text(o.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.charcoal))),
-                    const SizedBox(width: 6),
-                    const Icon(Icons.verified, color: AppColors.green, size: 14),
+                    if (o.verified) ...[
+                      const SizedBox(width: 6),
+                      const Icon(Icons.verified, color: AppColors.green, size: 14),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 2),
