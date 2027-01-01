@@ -16,6 +16,7 @@ const _categoryIcons = {
   'local_shipping': Icons.local_shipping,
   'menu_book': Icons.menu_book,
   'camera_alt': Icons.camera_alt,
+  'content_cut': Icons.content_cut,
 };
 
 const _maxPhotos = 3;
@@ -41,7 +42,8 @@ class _Photo {
 }
 
 class PostJobScreen extends StatefulWidget {
-  const PostJobScreen({super.key});
+  final String? initialCategory;
+  const PostJobScreen({super.key, this.initialCategory});
 
   @override
   State<PostJobScreen> createState() => _PostJobScreenState();
@@ -88,6 +90,15 @@ class _PostJobScreenState extends State<PostJobScreen> {
         _categories = List<Map<String, dynamic>>.from(data);
         _loadingCategories = false;
       });
+      final wanted = widget.initialCategory?.toLowerCase();
+      if (wanted != null) {
+        for (final c in _categories) {
+          if ((c['name'] ?? '').toString().toLowerCase() == wanted) {
+            _pickCategory(c);
+            break;
+          }
+        }
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
