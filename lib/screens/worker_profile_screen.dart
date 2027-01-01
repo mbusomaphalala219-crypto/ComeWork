@@ -70,8 +70,10 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                 children: [
                   Row(children: [
                     Flexible(child: Text(offer.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19, color: AppColors.charcoal))),
-                    const SizedBox(width: 6),
-                    const Icon(Icons.verified, color: AppColors.green, size: 18),
+                    if (offer.verified) ...[
+                      const SizedBox(width: 6),
+                      const Icon(Icons.verified, color: AppColors.green, size: 18),
+                    ],
                     const Spacer(),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -81,6 +83,8 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                   ]),
                   const SizedBox(height: 4),
                   Text('${offer.role}  •  ${offer.years} years experience', style: const TextStyle(color: AppColors.grey, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  _verifiedNote(offer.verified),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -145,6 +149,25 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _verifiedNote(bool verified) {
+    if (verified) {
+      return Row(
+        children: const [
+          Icon(Icons.verified_user, size: 14, color: AppColors.green),
+          SizedBox(width: 5),
+          Text('ID checked by ComeWork', style: TextStyle(fontSize: 12, color: AppColors.green, fontWeight: FontWeight.w600)),
+        ],
+      );
+    }
+    return Row(
+      children: const [
+        Icon(Icons.info_outline, size: 14, color: AppColors.grey),
+        SizedBox(width: 5),
+        Text('Not verified yet', style: TextStyle(fontSize: 12, color: AppColors.grey)),
+      ],
     );
   }
 
